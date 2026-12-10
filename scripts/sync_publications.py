@@ -11,6 +11,7 @@ Usage:
     python3 scripts/sync_publications.py
 """
 
+import os
 import sys
 from pathlib import Path
 import requests
@@ -31,16 +32,24 @@ HEADERS = {
 # Citation IDs for first-author papers (part after citation_for_view=SCHOLAR_USER:)
 # Add new first-author paper IDs here when they appear on Scholar.
 FIRST_AUTHOR_IDS = {
-    "_FxGoFyzp5QC",  # VLMs know more than they show (rubric-grounded verifications)
+    "_FxGoFyzp5QC",  # VLMs see more than they report (test-time scaling)
     "W7OEmFMy1HYC",  # Thermal image segmentation (weed_segment)
-    "IjCSPb-OGe4C",  # Are VLMs ready to zero-shot replace supervised models?
+    "IjCSPb-OGe4C",  # Are VLMs ready to zero-shot replace supervised models? (old Scholar cluster)
+    "LkGwnXOMwfcC",  # Same paper, re-clustered by Scholar (current ID)
     "u5HHmVD_uO8C",  # AGILE
 }
 
 # Optional per-paper extras. Keyed by citation ID.
 PAPER_SUPPLEMENTS = {
     "_FxGoFyzp5QC": {
-        "summary": "VLMs possess latent agricultural knowledge that standard prompting fails to surface; rubric-grounded verification unlocks this knowledge and substantially closes the gap with supervised models.",
+        "summary": "Linear probing shows agricultural features are already separable in frozen VLM vision towers — the bottleneck is downstream of perception — but test-time scaling yields only modest, inconsistent gains, motivating agentic approaches grounded in external retrievable knowledge.",
+        "image": "/assets/see_more_vlms/linear_probe.png",
+        "project_page": "/publications/See-More-VLMs/",
+    },
+    "open-weight-vlms-2026": {
+        "summary": "Benchmarking eight open-weight VLMs on 372 AgML datasets (32,456 items each) shows none is reliable: best classification is 54.9% (35.6% open-ended), and a YOLO11 trained on 10 labels per class beats every VLM (77.3%). Open-ended questions score 12.0–27.7 points lower than multiple choice, and benchmark design choices can reorder models, so multiple-choice scores overstate field performance.",
+        "image": "/assets/open_weight_vlms/main_results.png",
+        "project_page": "/publications/Open-Weight-VLMs/",
     },
     "W7OEmFMy1HYC": {
         "summary": "Combining synthetic training data with limited real annotations and GAN-based RGB-to-thermal translation significantly improves semantic segmentation of crops and weeds in complex field environments.",
@@ -51,12 +60,31 @@ PAPER_SUPPLEMENTS = {
         "image": "/assets/vlms_agriculture/teaser.png",
         "project_page": "/publications/VLMs-Agriculture/",
     },
+    "LkGwnXOMwfcC": {  # same VLMs paper, re-clustered by Scholar
+        "summary": "Benchmarking diverse VLMs on 27 agricultural datasets reveals that current off-the-shelf models are not yet suitable as standalone diagnostic systems but can serve as assistive components with constrained interfaces and domain-aware evaluation.",
+        "image": "/assets/vlms_agriculture/teaser.png",
+        "project_page": "/publications/VLMs-Agriculture/",
+    },
     "u5HHmVD_uO8C": {
         "summary": "AGILE uses optimized text embeddings and attention-guided diffusion to achieve semantically consistent cross-domain image and label translation for plant trait identification.",
         "image": "/assets/AGILE/teaser.png",
         "project_page": "/publications/AGILE/",
     },
 }
+
+# Papers not yet indexed by Scholar. These are prepended to First Author and
+# skipped automatically once Scholar returns the same title. When Scholar does
+# index one, add its citation ID to FIRST_AUTHOR_IDS, re-key its
+# PAPER_SUPPLEMENTS entry to that ID, and remove it here.
+EXTRA_FIRST_AUTHOR = [
+    {
+        "title": "Open-weight vision-language models remain unreliable for agricultural image understanding across 372 datasets",
+        "url": "/publications/Open-Weight-VLMs/",
+        "cit_id": "open-weight-vlms-2026",
+        "citations": "0",
+        "year": "2026",
+    },
+]
 
 
 def fetch_profile():
@@ -114,7 +142,8 @@ def paper_entry(p):
     meta_str = " · ".join(meta)
 
     link_url = supp.get("project_page", p['url'])
-    lines = [f"- [{p['title']}]({link_url})  "]
+    title = supp.get("title", p['title'])
+    lines = [f"- [{title}]({link_url})  "]
     lines.append(f"  <small>{meta_str}</small>")
 
     if supp.get("summary"):
@@ -148,18 +177,24 @@ def build_markdown(first_author_papers, contributed_papers):
     return "\n".join(lines)
 
 
+def _skip(message):
+    """Skip without failing the workflow, but surface a visible Actions warning."""
+    if os.environ.get("GITHUB_ACTIONS"):
+        print(f"::warning title=Publication sync skipped::{message}")
+    print(message, file=sys.stderr)
+    sys.exit(0)
+
+
 def main():
     print("Fetching Scholar profile...")
     try:
         html = fetch_profile()
     except requests.HTTPError as e:
-        if e.response is not None and e.response.status_code == 403:
-            print(
-                "Scholar returned 403 (rate-limited or blocked). "
-                "Skipping update — existing publications.md preserved.",
-                file=sys.stderr,
+        if e.response is not None and e.response.status_code in (403, 429):
+            _skip(
+                f"Scholar returned {e.response.status_code} (rate-limited or blocked). "
+                "Skipping update — existing publications.md preserved."
             )
-            sys.exit(0)
         print(f"Error fetching Scholar profile: {e}", file=sys.stderr)
         sys.exit(1)
     except requests.RequestException as e:
@@ -168,8 +203,7 @@ def main():
 
     papers = parse_papers(html)
     if not papers:
-        print("No papers found — Scholar may have blocked the request.", file=sys.stderr)
-        sys.exit(0)
+        _skip("No papers found — Scholar may have blocked the request. Skipping update.")
 
     print(f"Found {len(papers)} papers. Splitting by author order...")
 
@@ -179,6 +213,10 @@ def main():
             first_author.append(paper)
         else:
             contributed.append(paper)
+
+    known_titles = {p["title"] for p in papers}
+    extras = [p for p in EXTRA_FIRST_AUTHOR if p["title"] not in known_titles]
+    first_author = extras + first_author
 
     print(f"First author: {len(first_author)} | Contributed: {len(contributed)}")
 

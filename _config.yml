@@ -84,6 +84,8 @@ defaults:
       share: true
       related: true
       mathjax: true
+      toc: true
+      toc_sticky: true
   # _pages
   - scope:
       path: "_pages"
@@ -91,6 +93,8 @@ defaults:
     values:
       layout: single
       author_profile: true
+      toc: true
+      toc_sticky: true
 
 # category_archive:
 #   type: liquid

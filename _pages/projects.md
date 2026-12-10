@@ -1,16 +1,18 @@
 ---
 title: "Projects"
 permalink: /projects/
-layout: archive
+layout: archive-toc
 category: Projects
 author_profile: true
+toc: true
+toc_sticky: true
 ---
 
 <!-- Projects Section -->
 <div class="projects-list">
   <article class="projects">
     <header class="project-header">
-      <h2 class="project-title">
+      <h2 id="xrag" class="project-title">
         <a href="/projects/xRAG/">Improving Single Token Compression for Retrieval Augmented Generation</a>
       </h2>
       <p class="project-date">January 1, 2025</p>
@@ -22,7 +24,7 @@ author_profile: true
   </article>
   <article class="projects">
     <header class="project-header">
-      <h2 class="project-title">
+      <h2 id="floweringtime" class="project-title">
         <a href="/projects/FloweringTime/">Modeling the Effects of Accumulative Photosynthesis on Flowering Time Across Diverse Environments</a>
       </h2>
       <p class="project-date">January 1, 2025</p>
@@ -34,7 +36,7 @@ author_profile: true
   </article>
   <article class="projects">
     <header class="project-header">
-      <h2 class="project-title">
+      <h2 id="multispec" class="project-title">
         <a href="/projects/Multispec/">Proof of Concept: RGB to Multispectral Reconstruction using Transformer-Based Spectral Conditioning</a>
       </h2>
       <p class="project-date">January 1, 2024</p>
